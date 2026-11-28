@@ -89,6 +89,36 @@ void main() {
       }
     });
 
+    test('知道自己的位址時：對方要跟我們同一大段私有網段才算', () {
+      // 手機的 Wi-Fi 是 192.168.x，行動網路那一側的 10.x 不收。
+      const home = ['192.168.1.115'];
+      expect(isLanPeer('192.168.1.104', localAddresses: home), isTrue);
+      expect(isLanPeer('192.168.50.9', localAddresses: home), isTrue);
+      expect(isLanPeer('10.20.30.40', localAddresses: home), isFalse);
+      expect(isLanPeer('172.20.10.2', localAddresses: home), isFalse);
+      // 學校那種 10.x 的網路，電腦和手機在不同的小網段也要收。
+      expect(isLanPeer('10.3.0.8', localAddresses: ['10.1.2.3']), isTrue);
+      // 同時有 Wi-Fi 和熱點：兩邊的都收。
+      const both = ['192.168.1.115', '172.20.10.1'];
+      expect(isLanPeer('172.20.10.4', localAddresses: both), isTrue);
+      // 同一台裝置、自動取得的位址不受影響。
+      expect(isLanPeer('127.0.0.1', localAddresses: home), isTrue);
+      expect(isLanPeer('169.254.3.4', localAddresses: home), isTrue);
+      expect(isLanPeer('8.8.8.8', localAddresses: home), isFalse);
+    });
+
+    test('lanAddressesOf 只留區域網路的位址，不含行動網路', () {
+      expect(
+        lanAddressesOf([
+          (interfaceName: 'wlan0', address: '192.168.1.115'),
+          (interfaceName: 'rmnet_data0', address: '10.44.5.6'),
+          (interfaceName: 'ap0', address: '192.168.43.1'),
+          (interfaceName: 'lo', address: '127.0.0.1'),
+        ]),
+        ['192.168.1.115', '192.168.43.1'],
+      );
+    });
+
     test('公開的位址和看不懂的位址不算', () {
       for (final bad in ['8.8.8.8', '172.32.0.1', '100.64.0.1', '::1', 'abc']) {
         expect(isLanPeer(bad), isFalse, reason: bad);

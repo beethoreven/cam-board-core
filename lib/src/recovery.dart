@@ -33,6 +33,11 @@ const int maxRecoveryAttempts = 3;
 /// 鄉民端的連線斷掉之後，看板端這麼久之內還讓它接回來；過了就當成離開。
 const Duration resumeGrace = Duration(seconds: 10);
 
+/// 鄉民端的視訊連線斷掉之後，看板端等它要求重建最多等多久。它那邊發現畫面
+/// 停住要 [videoStallTimeout]，所以要比那個長；過了還沒要求就當成它離開了，
+/// 不能讓一位其實已經沒在看的鄉民端一直佔著、鏡頭一直開著。
+const Duration videoRestartGrace = Duration(seconds: 15);
+
 /// 連續失敗幾次的計數：救成功就歸零，連續失敗 [limit] 次就該放棄。
 class RecoveryAttempts {
   RecoveryAttempts({this.limit = maxRecoveryAttempts});

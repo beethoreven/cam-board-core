@@ -62,6 +62,16 @@ void main() {
       expect(board.port, 5000);
     });
 
+    test('不是區域網路的位址不收', () {
+      for (final bad in ['8.8.8.8', 'example.com', 'example.com:47800']) {
+        expect(
+          () => BoardInfo.parseAddress(bad),
+          throwsFormatException,
+          reason: bad,
+        );
+      }
+    });
+
     test('格式不對時丟 FormatException', () {
       for (final bad in [
         '',

@@ -182,6 +182,30 @@ void main() {
       expect((decoded as JoinMessage).session, '');
     });
 
+    test('接回時可以帶上現在有沒有在抄錄；沒帶就是不改變', () {
+      final on = SignalMessage.decode(
+        const ResumeMessage(session: 'abc123', recording: true).encode(),
+      );
+      final off = SignalMessage.decode(
+        const ResumeMessage(session: 'abc123', recording: false).encode(),
+      );
+      final unset = SignalMessage.decode(
+        const ResumeMessage(session: 'abc123').encode(),
+      );
+
+      expect((on as ResumeMessage).recording, isTrue);
+      expect((off as ResumeMessage).recording, isFalse);
+      expect((unset as ResumeMessage).recording, isNull);
+    });
+
+    test('鏡頭開不了的結束原因傳得過去；不認得的原因當成不給看了', () {
+      final bye = SignalMessage.decode(
+        const ByeMessage(ByeReason.cameraUnavailable).encode(),
+      );
+      expect((bye as ByeMessage).reason, ByeReason.cameraUnavailable);
+      expect(ByeReason.fromWire('還沒發明的原因'), ByeReason.boardStopped);
+    });
+
     test('接回', () {
       final decoded = SignalMessage.decode(
         const ResumeMessage(session: 'abc123').encode(),

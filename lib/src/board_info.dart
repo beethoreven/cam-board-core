@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'lan_address.dart';
+
 /// 看板端在區域網路上廣播的服務種類（mDNS／Bonjour）。
 const String boardServiceType = '_cam-board._tcp';
 
@@ -64,6 +66,11 @@ class BoardInfo {
       throw FormatException('位址格式不對：$text');
     }
     final host = parts.first;
+    // 看板端只會在區域網路上。不擋的話，被騙輸入外面的位址時，
+    // 鄉民端會連過去、報上自己的名稱，並把對方給的畫面投出來。
+    if (!isLanPeer(host)) {
+      throw FormatException('請輸入看板端畫面上顯示的位址，例如 192.168.43.1：$text');
+    }
     var port = defaultBoardPort;
     if (parts.length == 2) {
       final parsed = int.tryParse(parts[1]);

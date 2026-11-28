@@ -26,6 +26,16 @@ bool _isPrivate(String address) {
   return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
 }
 
+/// 私有網段裡的哪一大段：10、172 或 192；不是私有網段時是 null。
+int? _privateBlock(String address) =>
+    _isPrivate(address) ? int.parse(address.split('.').first) : null;
+
+/// 這台裝置在區域網路（Wi-Fi、熱點）上的所有位址，不含行動網路的。
+List<String> lanAddressesOf(Iterable<InterfaceAddress> candidates) => [
+  for (final c in candidates)
+    if (_isPrivate(c.address) && !_isCellular(c.interfaceName)) c.address,
+];
+
 /// Android 行動網路的介面名稱（rmnet、ccmni、pdp 開頭）。
 bool _isCellular(String name) =>
     name.startsWith('rmnet') ||
@@ -43,10 +53,20 @@ int _rank(String name) {
 ///
 /// 看板端的伺服器開在手機的所有網路介面上（位址會隨著換網路而變，沒辦法只綁一個），
 /// 所以改成檢查對方的位址：從行動網路那一側連進來的不收。
-bool isLanPeer(String address) {
+///
+/// 有給 [localAddresses]（這台裝置自己在 Wi-Fi／熱點上的位址，見
+/// [lanAddressesOf]）時再多擋一種：對方的私有網段跟我們任何一個區域網路位址都
+/// 不是同一大段（10.x、172.16～31.x、192.168.x 各算一大段）。有些電信業者給
+/// 手機的行動網路位址也是 10.x，光看「是不是私有網段」分不出來。只比大段、
+/// 不比到更細，是因為學校這類網路常常分成好幾個小網段，電腦和手機不一定同一段。
+bool isLanPeer(String address, {Iterable<String>? localAddresses}) {
   // 有些系統會把 IPv4 的對方寫成 ::ffff:192.168.1.5。
   final text = address.startsWith('::ffff:') ? address.substring(7) : address;
-  if (_isPrivate(text)) return true;
+  if (_isPrivate(text)) {
+    if (localAddresses == null) return true;
+    final block = _privateBlock(text);
+    return localAddresses.any((local) => _privateBlock(local) == block);
+  }
   final parts = text.split('.').map(int.tryParse).toList();
   if (parts.length != 4 || parts.contains(null)) return false;
   return parts[0] == 127 || (parts[0] == 169 && parts[1] == 254);

@@ -129,14 +129,35 @@ class BoardRecorders {
   /// 鄉民端沒拿到時，看板端要能把同一張再給一次。
   final Map<String, Map<int, PendingShot>> _awaiting = {};
 
+  /// 每個鄉民端「等太久、已經放棄」的照片編號。放棄之後它才回報收到的話，
+  /// 照片其實是存下來了，還是要讓使用者知道（見 [shotConfirmed]）。
+  final Map<String, Set<int>> _gaveUp = {};
+
+  /// 每個鄉民端最多記幾張放棄過的照片。
+  static const _gaveUpLimit = 50;
+
   /// 一個鄉民端加入了。
-  void joined(String viewerId, String name) => _names[viewerId] = name;
+  ///
+  /// 名稱是鄉民端自己報的，可能跟別人一樣。已經有人用了就在後面加編號
+  /// （「阿明」「阿明（2）」），看板端的提示才分得出是哪一位。
+  void joined(String viewerId, String name) {
+    final taken = {
+      for (final entry in _names.entries)
+        if (entry.key != viewerId) entry.value,
+    };
+    var unique = name;
+    for (var number = 2; taken.contains(unique); number++) {
+      unique = '$name（$number）';
+    }
+    _names[viewerId] = unique;
+  }
 
   /// 一個鄉民端離開了。它如果在抄錄，也跟著結束。
   void left(String viewerId) {
     _names.remove(viewerId);
     _recording.remove(viewerId);
     _awaiting.remove(viewerId);
+    _gaveUp.remove(viewerId);
   }
 
   /// 鄉民端開始抄錄。還沒加入的鄉民端不算。
@@ -144,8 +165,13 @@ class BoardRecorders {
     if (_names.containsKey(viewerId)) _recording.add(viewerId);
   }
 
-  /// 鄉民端抄錄完了。
-  void stopped(String viewerId) => _recording.remove(viewerId);
+  /// 鄉民端抄錄完了。它還沒回報的照片不再等，也不會再補送：留著的話，
+  /// 它下一次抄錄時接回連線，這些舊照片會被補送進新的那一次。
+  void stopped(String viewerId) {
+    _recording.remove(viewerId);
+    _awaiting.remove(viewerId);
+    _gaveUp.remove(viewerId);
+  }
 
   /// 正在抄錄的鄉民端，拍照時要把照片傳給它們。
   Set<String> get recording => Set.unmodifiable(_recording);
@@ -219,6 +245,10 @@ class BoardRecorders {
   /// （用來告訴使用者誰沒收到）；已經回報過或已經離開就回傳 null。
   String? giveUp(String viewerId, int shotId) {
     if (_awaiting[viewerId]?.remove(shotId) == null) return null;
+    final gaveUp = _gaveUp.putIfAbsent(viewerId, () => {})..add(shotId);
+    if (gaveUp.length > _gaveUpLimit) {
+      gaveUp.remove(gaveUp.reduce((a, b) => a < b ? a : b));
+    }
     return _names[viewerId];
   }
 
@@ -226,8 +256,12 @@ class BoardRecorders {
   /// 才回傳它的名稱（用來顯示誰抄錄了）；其他情況回傳 null，不能顯示提示：
   /// 沒在抄錄的鄉民端、亂編的編號、重複回報，都不代表有人抄錄了。
   String? shotConfirmed(String viewerId, int shotId) {
-    final awaiting = _awaiting[viewerId];
-    if (awaiting == null || awaiting.remove(shotId) == null) return null;
+    //
+    // 已經放棄的那一張之後才回報，也算數（只算一次）：看板端說過它沒收到，
+    // 但它其實存下來了，要讓使用者知道，才不會照著提示多拍一張重複的。
+    final waited = _awaiting[viewerId]?.remove(shotId) != null;
+    final late = !waited && (_gaveUp[viewerId]?.remove(shotId) ?? false);
+    if (!waited && !late) return null;
     return _names[viewerId];
   }
 
@@ -239,6 +273,7 @@ class BoardRecorders {
     _names.clear();
     _recording.clear();
     _awaiting.clear();
+    _gaveUp.clear();
   }
 }
 

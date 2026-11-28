@@ -232,9 +232,49 @@ void main() {
       final recorders = withA();
       recorders.shotSent('a', 1, frame());
       expect(recorders.giveUp('a', 1), '阿明');
-      // 放棄之後它才回報：不算數，也不能再放棄一次。
-      expect(recorders.shotConfirmed('a', 1), isNull);
+      // 不能再放棄一次。
       expect(recorders.giveUp('a', 1), isNull);
+    });
+
+    test('放棄之後它才回報收到：算數一次（它其實存下來了），再回報就不算', () {
+      final recorders = withA();
+      recorders.shotSent('a', 1, frame());
+      recorders.giveUp('a', 1);
+
+      expect(recorders.shotConfirmed('a', 1), '阿明');
+      expect(recorders.shotConfirmed('a', 1), isNull);
+      // 沒放棄過、也沒送過的編號照樣不算。
+      expect(recorders.shotConfirmed('a', 2), isNull);
+    });
+
+    test('抄錄完了：還沒回報的照片不再等、不再補送，之後才回報也不算', () {
+      final recorders = withA();
+      recorders.shotSent('a', 1, frame());
+      recorders.shotSent('a', 2, frame());
+      recorders.giveUp('a', 1);
+
+      recorders.stopped('a');
+
+      expect(recorders.pendingBytes, 0);
+      expect(recorders.resend('a'), isEmpty);
+      expect(recorders.shotConfirmed('a', 1), isNull);
+      expect(recorders.shotConfirmed('a', 2), isNull);
+    });
+
+    test('名稱跟別人一樣時在後面加編號', () {
+      final recorders = BoardRecorders()
+        ..joined('a', '阿明')
+        ..joined('b', '阿明')
+        ..joined('c', '阿明')
+        ..joined('d', '小華');
+
+      expect(recorders.nameOf('a'), '阿明');
+      expect(recorders.nameOf('b'), '阿明（2）');
+      expect(recorders.nameOf('c'), '阿明（3）');
+      expect(recorders.nameOf('d'), '小華');
+      // 同一位再報一次自己的名稱不會撞到自己。
+      recorders.joined('a', '阿明');
+      expect(recorders.nameOf('a'), '阿明');
     });
 
     test('已經確認的照片放棄不了', () {
@@ -282,9 +322,8 @@ void main() {
       recorders.shotConfirmed('b', 3);
 
       expect(recorders.dropOldest(), [(viewerId: 'a', name: '阿明', id: 3)]);
-      // 被丟掉的不能再補送，也不能再被確認。
+      // 被丟掉的不能再補送。
       expect(recorders.resend('a').map((shot) => shot.id), [5]);
-      expect(recorders.shotConfirmed('a', 3), isNull);
     });
 
     test('同一張好幾個人都沒收到：一起丟，每個人都回報', () {

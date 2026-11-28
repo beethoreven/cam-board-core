@@ -16,7 +16,7 @@ import 'recording.dart';
 /// 版本 5：卡住時自己救回來（規則見 `recovery.dart`）。[JoinMessage] 帶上這一次觀看的
 /// 代號；新增 [ResumeMessage]（換一條新的連線接回同一次觀看）、[PingMessage]／
 /// [PongMessage]（鄉民端確認看板端還有回應）、[VideoRestartMessage]（重建視訊連線）。
-const int protocolVersion = 5;
+const int protocolVersion = 6;
 
 /// 結束觀看的原因。
 enum ByeReason {
@@ -30,7 +30,10 @@ enum ByeReason {
   boardUnregistered('board_unregistered'),
 
   /// 兩端的通訊協定版本不同。
-  versionMismatch('version_mismatch');
+  versionMismatch('version_mismatch'),
+
+  /// 看板端的鏡頭開不了（例如相機權限被收回），沒辦法給這個鄉民端看。
+  cameraUnavailable('camera_unavailable');
 
   const ByeReason(this.wire);
 
@@ -95,6 +98,7 @@ sealed class SignalMessage {
       'resume' => ResumeMessage(
         protocol: _int(json, 'protocol'),
         session: _session(json),
+        recording: json['recording'] is bool ? json['recording'] as bool : null,
       ),
       'ping' => PingMessage(_int(json, 'n')),
       'pong' => PongMessage(_int(json, 'n')),
@@ -205,10 +209,18 @@ final class JoinMessage extends SignalMessage {
 /// 改用這一條。看板端把那位鄉民端的狀態搬過來，並把還沒確認的照片再送一次；
 /// 不認得這個代號就回 [ByeMessage]。
 final class ResumeMessage extends SignalMessage {
-  const ResumeMessage({required this.session, this.protocol = protocolVersion});
+  const ResumeMessage({
+    required this.session,
+    this.protocol = protocolVersion,
+    this.recording,
+  });
 
   final String session;
   final int protocol;
+
+  /// 鄉民端現在有沒有在抄錄。換連線的那一下，「我要抄錄」「抄錄完了」的訊息
+  /// 可能沒送到，所以接回時再說一次，看板端以這個為準。沒帶時是 null（不改變）。
+  final bool? recording;
 
   bool get isCompatible => protocol == protocolVersion;
 
@@ -217,6 +229,7 @@ final class ResumeMessage extends SignalMessage {
     'type': 'resume',
     'protocol': protocol,
     'session': session,
+    if (recording != null) 'recording': recording,
   };
 }
 
