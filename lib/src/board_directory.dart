@@ -38,6 +38,22 @@ class BoardDirectory {
     return true;
   }
 
+  /// 手動加入的看板（不含已經被自動搜尋到的）。它們不會自己更新，要另外重新確認。
+  List<BoardInfo> get manualBoards => [
+    for (final board in _manual)
+      if (isManual(board)) board,
+  ];
+
+  /// 重新確認之後，[address] 上的看板現在叫 [name]：那個位址可能換了一台裝置，
+  /// 或看板端改了名字。名稱有變回傳 true。
+  bool renameManual(String address, String name) {
+    final index = _manual.indexWhere((b) => b.address == address);
+    if (index < 0 || _manual[index].name == name) return false;
+    final old = _manual[index];
+    _manual[index] = BoardInfo(name: name, host: old.host, port: old.port);
+    return true;
+  }
+
   /// 這個看板是不是手動加入的（而且沒有被自動搜尋到）。只有這種可以由使用者移除。
   bool isManual(BoardInfo board) =>
       _manual.any((b) => b.address == board.address) &&
