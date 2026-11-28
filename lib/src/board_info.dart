@@ -51,7 +51,7 @@ class BoardInfo {
   final int? protocol;
 
   /// 連到這個看板的 WebSocket 位址。
-  Uri get signalUri => Uri(scheme: 'ws', host: host, port: port);
+  Uri get signalUri => Uri(scheme: 'wss', host: host, port: port);
 
   /// 顯示在看板端畫面上、給鄉民端手動輸入的位址。
   String get address => '$host:$port';

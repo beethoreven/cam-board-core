@@ -35,7 +35,7 @@ void main() {
   group('BoardInfo', () {
     test('signalUri 與 address', () {
       const board = BoardInfo(name: '教室白板', host: '192.168.43.1', port: 47800);
-      expect(board.signalUri.toString(), 'ws://192.168.43.1:47800');
+      expect(board.signalUri.toString(), 'wss://192.168.43.1:47800');
       expect(board.address, '192.168.43.1:47800');
     });
 

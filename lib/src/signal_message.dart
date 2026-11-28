@@ -18,7 +18,7 @@ import 'recording.dart';
 /// 版本 5：卡住時自己救回來（規則見 `recovery.dart`）。[JoinMessage] 帶上這一次觀看的
 /// 代號；新增 [ResumeMessage]（換一條新的連線接回同一次觀看）、[PingMessage]／
 /// [PongMessage]（鄉民端確認看板端還有回應）、[VideoRestartMessage]（重建視訊連線）。
-const int protocolVersion = 6;
+const int protocolVersion = 7;
 
 /// 結束觀看的原因。
 enum ByeReason {
