@@ -1,3 +1,5 @@
+import 'pairing.dart';
+
 import 'dart:convert';
 
 import 'board_info.dart';
@@ -33,7 +35,16 @@ enum ByeReason {
   versionMismatch('version_mismatch'),
 
   /// 看板端的鏡頭開不了（例如相機權限被收回），沒辦法給這個鄉民端看。
-  cameraUnavailable('camera_unavailable');
+  cameraUnavailable('camera_unavailable'),
+
+  /// 這個看板要求配對碼，鄉民端沒帶。
+  pairingRequired('pairing_required'),
+
+  /// 鄉民端帶的配對碼不對。
+  pairingWrong('pairing_wrong'),
+
+  /// 配對碼錯太多次，暫時不收。
+  pairingLocked('pairing_locked');
 
   const ByeReason(this.wire);
 
@@ -94,6 +105,7 @@ sealed class SignalMessage {
             ? cleanViewerName(json['name'] as String)
             : '',
         session: _session(json),
+        code: _code(json),
       ),
       'resume' => ResumeMessage(
         protocol: _int(json, 'protocol'),
@@ -137,6 +149,11 @@ sealed class SignalMessage {
 
   /// 這一次觀看的代號。舊版的鄉民端不會帶，當成沒有（就不能接回）。
   /// 太長的不是正常的鄉民端，同樣當成沒有。
+  static String _code(Map<String, Object?> json) {
+    final value = json['code'];
+    return value is String && value.length <= maxPairingCodeLength ? value : '';
+  }
+
   static String _session(Map<String, Object?> json) {
     final value = json['session'];
     return value is String && value.length <= maxSessionLength ? value : '';
@@ -183,9 +200,13 @@ final class JoinMessage extends SignalMessage {
     this.protocol = protocolVersion,
     this.name = '',
     this.session = '',
+    this.code = '',
   });
 
   final int protocol;
+
+  /// 配對碼。看板端有要求時才需要；沒帶是空字串。
+  final String code;
 
   /// 鄉民的名稱，看板端用來顯示「誰抄錄了這個內容」。
   final String name;
@@ -202,6 +223,7 @@ final class JoinMessage extends SignalMessage {
     'protocol': protocol,
     'name': name,
     'session': session,
+    if (code.isNotEmpty) 'code': code,
   };
 }
 
