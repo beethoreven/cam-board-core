@@ -65,6 +65,10 @@ class ViewerRecording {
   DateTime? _startedAt;
   int _saved = 0;
 
+  /// 已經用掉的流水號。通常等於存好的張數；有一張存檔等太久、不知道最後
+  /// 有沒有寫成時，它的號碼也算用掉（見 [abandoned]）。
+  int _number = 0;
+
   /// 這次抄錄已經收過的照片編號。照片卡住時看板端會補送，補送的那一張
   /// 可能其實已經收過了（只是回報沒送到），不能再存一次。
   final Set<int> _received = {};
@@ -84,6 +88,7 @@ class ViewerRecording {
     _folder = folder;
     _startedAt = startedAt;
     _saved = 0;
+    _number = 0;
     _received.clear();
   }
 
@@ -94,12 +99,21 @@ class ViewerRecording {
   /// 下一張照片該用的檔名。
   String nextFileName() {
     if (!active) throw StateError('沒有在抄錄');
-    return shotFileName(_saved + 1, _startedAt);
+    return shotFileName(_number + 1, _startedAt);
   }
 
   /// 剛才那張存好了。
   void saved() {
-    if (active) _saved++;
+    if (!active) return;
+    _saved++;
+    _number++;
+  }
+
+  /// 剛才那張存檔等太久，不等了，但它可能晚一點還是會寫成。這個檔名不能再給
+  /// 下一張用，否則晚寫成的那張和下一張會互相蓋掉。存檔明確失敗（什麼都沒寫成）
+  /// 不用呼叫這個，下一張照樣用同一個檔名。
+  void abandoned() {
+    if (active) _number++;
   }
 
   /// 抄錄完了。沒有在抄錄時不做任何事。

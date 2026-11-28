@@ -77,6 +77,19 @@ void main() {
       expect(recording.savedCount, 1);
     });
 
+    test('存檔等太久不等了：那個檔名不再給下一張用，張數不變', () {
+      recording.start('/tmp/a');
+      expect(recording.nextFileName(), '001.png');
+
+      recording.abandoned();
+
+      expect(recording.nextFileName(), '002.png');
+      expect(recording.savedCount, 0);
+      recording.saved();
+      expect(recording.nextFileName(), '003.png');
+      expect(recording.savedCount, 1);
+    });
+
     test('抄錄中不能再開始一次', () {
       recording.start('/tmp/a');
       expect(() => recording.start('/tmp/b'), throwsStateError);
