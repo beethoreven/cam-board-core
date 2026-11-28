@@ -14,7 +14,7 @@ String safeFileName(String name) {
   return trimmed.isEmpty ? '看板' : trimmed;
 }
 
-/// 鄉民端的使用者沒取名稱時，報給看板端的名稱（使用者 2026-11-29 定的）。
+/// 鄉民端的使用者沒取名稱時，報給看板端的名稱。
 /// 不用電腦的名稱：那通常帶著擁有者的名字，不該在使用者沒同意時送出去。
 const String defaultViewerName = '路邊的不知名看板';
 
