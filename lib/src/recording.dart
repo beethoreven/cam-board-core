@@ -43,6 +43,13 @@ String recordingFolderName(String boardName, DateTime startedAt) {
   return '${safeFileName(boardName)}抄錄紀錄_$time';
 }
 
+/// [name] 是不是 [recordingFolderName] 產生的那種資料夾名稱。
+///
+/// 鄉民端清理留下來的暫時檔時，只進這種名稱的資料夾，不碰使用者其他的資料夾。
+bool isRecordingFolderName(String name) => _recordingFolder.hasMatch(name);
+
+final _recordingFolder = RegExp(r'抄錄紀錄_\d{2}(-\d{2}){5}$');
+
 /// 一次抄錄裡第 [number] 張照片的檔名，從 1 開始。
 ///
 /// 前面加上這次抄錄開始的時間：`2026_11_27_11_31_10_001.png`（年四位，其餘各兩位，
