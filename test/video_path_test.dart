@@ -44,6 +44,22 @@ void main() {
       expect(VideoPath.udp.keeps(tcpActive), isFalse);
     });
 
+    test('只留一種時，本機迴路位址的不留；都留的時候不動', () {
+      const loopback4 =
+          'candidate:1 1 tcp 1518280447 127.0.0.1 42725 typ host tcptype passive';
+      const loopback6 =
+          'candidate:1 1 tcp 1518280447 ::1 41989 typ host tcptype passive';
+      const loopbackUdp =
+          'candidate:1 1 udp 2122260223 127.0.0.1 39613 typ host';
+      expect(VideoPath.tcp.keeps(loopback4), isFalse);
+      expect(VideoPath.tcp.keeps(loopback6), isFalse);
+      expect(VideoPath.udp.keeps(loopbackUdp), isFalse);
+      expect(VideoPath.any.keeps(loopback4), isTrue);
+      expect(VideoPath.any.keeps(loopbackUdp), isTrue);
+      expect(candidateIsLoopback(udp), isFalse);
+      expect(candidateIsLoopback('看不懂'), isFalse);
+    });
+
     test('讀不懂的照留，不因為讀不懂就連不上', () {
       expect(VideoPath.tcp.keeps('看不懂的東西'), isTrue);
       expect(VideoPath.udp.keeps(''), isTrue);

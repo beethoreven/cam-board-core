@@ -24,10 +24,15 @@ enum VideoPath {
   /// 這一條網路路徑（[candidate] 是 `candidate:…` 那一行）留不留。
   ///
   /// 看不出是哪一種的照留：寧可多一條路徑，也不要因為讀不懂就連不上。
+  ///
+  /// 只留一種的時候，本機迴路位址（127.x、::1）的也不留：那是對方「連到它自己」
+  /// 的位址，兩台裝置之間不可能通。留著的話，剩下的路徑裡只有這種時，WebRTC 一試
+  /// 就全部失敗、馬上宣告連不上，等不到對方主動連過來的那一條（實機上看到的）。
   bool keeps(String candidate) {
     if (this == any) return true;
     final protocol = candidateProtocol(candidate);
-    return protocol == null || protocol == name;
+    if (protocol != null && protocol != name) return false;
+    return !candidateIsLoopback(candidate);
   }
 
   /// 把連線資訊（SDP）裡不留的網路路徑拿掉。
@@ -54,6 +59,14 @@ String? candidateProtocol(String candidate) {
   if (parts.length < 3) return null;
   final protocol = parts[2].toLowerCase();
   return protocol == 'udp' || protocol == 'tcp' ? protocol : null;
+}
+
+/// 一條網路路徑的位址是不是本機迴路（127.x 或 ::1）。讀不出來當成不是。
+bool candidateIsLoopback(String candidate) {
+  final parts = _parts(candidate);
+  if (parts.length < 5) return false;
+  final address = parts[4];
+  return address.startsWith('127.') || address == '::1';
 }
 
 /// 把一條網路路徑寫成紀錄裡看得懂的短句，例如 `tcp host passive 192.168.43.1:9`。
