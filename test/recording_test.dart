@@ -19,6 +19,18 @@ void main() {
       );
     });
 
+    test('認得出自己產生的資料夾名稱，其他的不認', () {
+      final name = recordingFolderName(
+        '教室白板',
+        DateTime(2026, 11, 25, 14, 30, 5),
+      );
+      expect(isRecordingFolderName(name), isTrue);
+      expect(isRecordingFolderName('抄錄紀錄_26-11-25-14-30-05'), isTrue);
+      expect(isRecordingFolderName('教室白板'), isFalse);
+      expect(isRecordingFolderName('抄錄紀錄_26-11-25'), isFalse);
+      expect(isRecordingFolderName('教室白板抄錄紀錄_26-11-25-14-30-05 的副本'), isFalse);
+    });
+
     test('看板名稱裡不能當檔名的字元換成底線', () {
       expect(safeFileName('一年/甲班:白板?'), '一年_甲班_白板_');
       expect(safeFileName(r'a\b*c"d<e>f|g'), 'a_b_c_d_e_f_g');

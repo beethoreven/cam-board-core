@@ -52,6 +52,7 @@ cam-board/                 ← meta-repo，本身不部署
 | `recording.dart` | 抄錄：檔名、補送、去重、誰收到了 |
 | `pairing.dart` | 配對碼的產生與檢查 |
 | `lan_address.dart` | 哪些位址算區域網路 |
+| `message_size_guard.dart` | 從連線上的原始資料算出一則訊息多大，超過就該斷線 |
 | `candidate_gate.dart`、`connect_progress.dart` | 建立視訊連線時的順序與失敗原因 |
 | `raw_frame.dart` | 抄錄照片的原始畫面格式 |
 | `focus_control.dart`、`zoom.dart` | 看板端鏡頭的對焦與縮放規則 |
@@ -160,6 +161,7 @@ How long without a heartbeat reply counts as stuck, how many times a photo is re
 | `recording.dart` | Recording: file names, resends, de-duplication, who received what |
 | `pairing.dart` | Generating and checking the pairing code |
 | `lan_address.dart` | Which addresses count as the local network |
+| `message_size_guard.dart` | Works out a message's size from the raw bytes on the wire, so oversized ones can be cut off |
 | `candidate_gate.dart`, `connect_progress.dart` | Ordering while setting up video, and failure reasons |
 | `raw_frame.dart` | Raw frame format of recorded photos |
 | `focus_control.dart`, `zoom.dart` | Focus and zoom rules for the board's camera |
