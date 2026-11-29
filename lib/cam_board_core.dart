@@ -16,6 +16,7 @@ export 'src/raw_frame.dart';
 export 'src/recording.dart';
 export 'src/recovery.dart';
 export 'src/signal_message.dart';
+export 'src/video_path.dart';
 export 'src/view_geometry.dart';
 export 'src/viewer_session.dart';
 export 'src/zoom.dart';
