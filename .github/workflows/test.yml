@@ -1,0 +1,91 @@
+# 每個 PR 和推到 main 的 commit 都跑分析與測試。
+# PR 的測試失敗時，請 Claude 讀紀錄和程式，把每個失敗的原因留言在 PR 上；
+# 全部通過時不會呼叫 Claude。
+#
+# 需要：這個 repo 裝了 Claude 的 GitHub App，而且有一個叫
+# CLAUDE_CODE_OAUTH_TOKEN 的 secret（在本機執行 claude setup-token 產生）。
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# 同一個 PR 推了新的 commit，就取消還在跑的那一次。
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write # 留言
+      id-token: write # Claude 的 GitHub App 驗證身分要用
+    steps:
+      - uses: actions/checkout@v6
+
+      # 跟本機用的同一版（Flutter 3.47.9 內附的 Dart）。
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.13.7
+
+      - run: dart pub get
+      - run: dart analyze
+
+      - name: Test
+        id: test
+        run: |
+          set -o pipefail
+          dart test 2>&1 | tee test.log
+
+      # 只在測試失敗、而且是這個 repo 自己的分支開的 PR 時才跑：
+      # 從 fork 來的 PR 拿不到 secret，也不該讓外面的內容用到這個帳號的用量。
+      - name: Ask Claude why the tests failed
+        id: analyze
+        if: >-
+          failure() && steps.test.outcome == 'failure' &&
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            工作目錄裡的 test.log 是這個 PR 執行 dart test 的輸出，裡面有失敗的測試。
+            讀它，列出每一個失敗的測試：名稱、測試檔（知道的話加行號）、預期什麼、
+            實際得到什麼，並判斷問題出在被測的程式、測試本身、執行環境，還是分不出來。
+            需要時讀 lib/ 和 test/ 裡的檔案來判斷。不要修改任何檔案，不要重跑測試，
+            不要自己留言。用繁體中文回答。
+          # 只給讀檔和搜尋；留言由下一步固定格式的指令來做，不交給 Claude。
+          claude_args: >-
+            --max-turns 20
+            --allowedTools "Read,Grep,Glob"
+            --json-schema '{"type":"object","properties":{"summary":{"type":"string"},"failures":{"type":"array","items":{"type":"object","properties":{"test":{"type":"string"},"file":{"type":"string"},"expected":{"type":"string"},"actual":{"type":"string"},"cause":{"type":"string","enum":["程式","測試","環境","不確定"]},"reason":{"type":"string"}},"required":["test","file","expected","actual","cause","reason"]}}},"required":["summary","failures"]}'
+
+      - name: Comment on the pull request
+        if: failure() && steps.analyze.outputs.structured_output
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANALYSIS: ${{ steps.analyze.outputs.structured_output }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "### 測試失敗的分析（Claude 自動產生）"
+            echo
+            echo "$ANALYSIS" | jq -r '
+              .summary, "",
+              (.failures[]
+                | "**\(.test)**", "",
+                  "- 檔案：`\(.file)`",
+                  "- 預期：\(.expected)",
+                  "- 實際：\(.actual)",
+                  "- 判斷：\(.cause)。\(.reason)", "")'
+            echo "這是自動分析，可能有錯；完整的紀錄在 [這一次執行]($RUN_URL)。"
+          } > comment.md
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file comment.md
