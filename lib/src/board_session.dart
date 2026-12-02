@@ -24,6 +24,9 @@ class BoardSession {
   String? _name;
   final Set<String> _viewers = {};
 
+  /// 這次註冊期間被請出去的鄉民端的位址。撤銷註冊就清掉。
+  final Set<String> _removed = {};
+
   /// 註冊時取的名字；沒註冊時是 null。
   String? get name => _name;
 
@@ -50,6 +53,23 @@ class BoardSession {
   /// 一個鄉民端離開了（按「不看了」或斷線）。
   void viewerLeft(String viewerId) => _viewers.remove(viewerId);
 
+  /// 按某一位旁邊的「請出去」：只結束這一個鄉民端，其他人照常看。
+  ///
+  /// 它的位址 [address] 會被記下來，這次註冊期間從同一個位址再來加入都不收
+  /// （見 [isRemoved]）。照位址擋是因為鄉民端沒有別的身分可以認：同一個位址
+  /// 後面有好幾台電腦時會一起被擋，對方換了位址也擋不住。不知道位址（空字串）
+  /// 時只請出去、不記。
+  ///
+  /// 這個鄉民端本來就不在看時回傳 false，什麼都不做。
+  bool removeViewer(String viewerId, {required String address}) {
+    if (!_viewers.remove(viewerId)) return false;
+    if (address.isNotEmpty) _removed.add(address);
+    return true;
+  }
+
+  /// 從 [address] 來的鄉民端是不是在這次註冊期間被請出去過。
+  bool isRemoved(String address) => _removed.contains(address);
+
   /// 按「不給看了」：所有鄉民端都結束觀看，看板仍然留在清單上等候。
   /// 回傳被結束的鄉民端，讓 app 那一層去通知它們。
   Set<String> stopShowing() {
@@ -63,6 +83,7 @@ class BoardSession {
   Set<String> unregister() {
     final stopped = stopShowing();
     _name = null;
+    _removed.clear();
     return stopped;
   }
 }

@@ -240,4 +240,34 @@ void main() {
       );
     });
   });
+
+  group('請出去的結束原因', () {
+    test('網路上的字串是 removed', () {
+      expect(ByeReason.removed.wire, 'removed');
+      expect(
+        const ByeMessage(ByeReason.removed).encode(),
+        contains('"removed"'),
+      );
+    });
+
+    test('從網路上的字串認得出來', () {
+      expect(ByeReason.fromWire('removed'), ByeReason.removed);
+    });
+
+    test('編碼後再解析還是請出去，不會變成不給看了', () {
+      final decoded = SignalMessage.decode(
+        const ByeMessage(ByeReason.removed).encode(),
+      );
+      expect((decoded as ByeMessage).reason, ByeReason.removed);
+    });
+
+    test('每一種原因在網路上的字串都不一樣', () {
+      final wires = [for (final reason in ByeReason.values) reason.wire];
+      expect(wires.toSet(), hasLength(wires.length));
+    });
+
+    test('大小寫不同的字串不認得，當成不給看了', () {
+      expect(ByeReason.fromWire('Removed'), ByeReason.boardStopped);
+    });
+  });
 }

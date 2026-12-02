@@ -388,4 +388,101 @@ void main() {
       expect(recording.firstTime(1), isTrue);
     });
   });
+
+  group('看板端列出誰正在看', () {
+    late BoardRecorders recorders;
+
+    setUp(() => recorders = BoardRecorders());
+
+    test('沒有人時是空的', () {
+      expect(recorders.names, isEmpty);
+    });
+
+    test('照加入的先後排', () {
+      recorders
+        ..joined('c', '小華')
+        ..joined('a', '阿明')
+        ..joined('b', '大雄');
+
+      expect(recorders.names.keys, ['c', 'a', 'b']);
+      expect(recorders.names.values, ['小華', '阿明', '大雄']);
+    });
+
+    test('重複的名稱已經加上編號', () {
+      recorders
+        ..joined('a', '阿明')
+        ..joined('b', '阿明');
+
+      expect(recorders.names, {'a': '阿明', 'b': '阿明（2）'});
+    });
+
+    test('離開的人不在裡面，其他人的順序不變', () {
+      recorders
+        ..joined('a', '阿明')
+        ..joined('b', '小華')
+        ..joined('c', '大雄')
+        ..left('b');
+
+      expect(recorders.names.keys, ['a', 'c']);
+    });
+
+    test('離開後再加入，排到最後面', () {
+      recorders
+        ..joined('a', '阿明')
+        ..joined('b', '小華')
+        ..left('a')
+        ..joined('a', '阿明');
+
+      expect(recorders.names.keys, ['b', 'a']);
+    });
+
+    test('有沒有在抄錄不影響：沒抄錄的人也列出來', () {
+      recorders
+        ..joined('a', '阿明')
+        ..joined('b', '小華')
+        ..started('b')
+        ..stopped('b');
+
+      expect(recorders.names.keys, ['a', 'b']);
+    });
+
+    test('全部清掉之後是空的', () {
+      recorders
+        ..joined('a', '阿明')
+        ..clear();
+
+      expect(recorders.names, isEmpty);
+    });
+
+    test('拿到的清單不能改', () {
+      recorders.joined('a', '阿明');
+      final names = recorders.names;
+
+      expect(() => names['b'] = '小華', throwsUnsupportedError);
+      expect(() => names.remove('a'), throwsUnsupportedError);
+      expect(names.clear, throwsUnsupportedError);
+      expect(recorders.nameOf('a'), '阿明');
+    });
+
+    test('一位離開：其他人的抄錄狀態和還沒回報的照片都不受影響', () {
+      final frame = RawFrame(
+        width: 4,
+        height: 2,
+        rotation: 0,
+        i420: Uint8List(RawFrame.byteLength(4, 2)),
+      );
+      recorders
+        ..joined('a', '阿明')
+        ..joined('b', '小華')
+        ..started('a')
+        ..started('b')
+        ..shotSent('a', 1, frame)
+        ..shotSent('b', 1, frame)
+        ..left('a');
+
+      expect(recorders.recording, {'b'});
+      expect(recorders.resend('b').map((shot) => shot.id), [1]);
+      expect(recorders.shotConfirmed('b', 1), '小華');
+    });
+  });
 }

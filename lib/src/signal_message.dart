@@ -44,7 +44,11 @@ enum ByeReason {
   pairingWrong('pairing_wrong'),
 
   /// 配對碼錯太多次，暫時不收。
-  pairingLocked('pairing_locked');
+  pairingLocked('pairing_locked'),
+
+  /// 看板端只把這一個鄉民端請出去，其他人照常看。這次註冊期間它再來加入，
+  /// 收到的也是這個原因。舊版的鄉民端不認得，會當成 [boardStopped]。
+  removed('removed');
 
   const ByeReason(this.wire);
 

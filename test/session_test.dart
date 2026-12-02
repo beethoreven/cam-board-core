@@ -132,4 +132,147 @@ void main() {
       expect(session.name, isNull);
     });
   });
+
+  group('BoardSession：請出去', () {
+    late BoardSession session;
+
+    setUp(() {
+      session = BoardSession()
+        ..register('A')
+        ..viewerJoined('mac-1')
+        ..viewerJoined('mac-2');
+    });
+
+    test('請出去一位：回傳 true，只少了這一位', () {
+      expect(session.removeViewer('mac-1', address: '192.168.43.20'), isTrue);
+
+      expect(session.viewerCount, 1);
+      expect(session.state, BoardState.showing);
+    });
+
+    test('請出去之後，它的位址算被請出去過', () {
+      session.removeViewer('mac-1', address: '192.168.43.20');
+
+      expect(session.isRemoved('192.168.43.20'), isTrue);
+    });
+
+    test('沒被請出去過的位址不算', () {
+      session.removeViewer('mac-1', address: '192.168.43.20');
+
+      expect(session.isRemoved('192.168.43.21'), isFalse);
+    });
+
+    test('一開始沒有任何位址被請出去過', () {
+      expect(BoardSession().isRemoved('192.168.43.20'), isFalse);
+      expect(session.isRemoved('192.168.43.20'), isFalse);
+    });
+
+    test('另一位留下來的人離開時不受影響：只有最後一位走了才回到等候', () {
+      session.removeViewer('mac-1', address: '192.168.43.20');
+      expect(session.state, BoardState.showing);
+
+      session.viewerLeft('mac-2');
+      expect(session.state, BoardState.waiting);
+    });
+
+    test('請出去最後一位：回到等候，看板仍然註冊著', () {
+      session.removeViewer('mac-1', address: '192.168.43.20');
+      session.removeViewer('mac-2', address: '192.168.43.21');
+
+      expect(session.state, BoardState.waiting);
+      expect(session.name, 'A');
+    });
+
+    test('本來就不在看的鄉民端：回傳 false，人數不變', () {
+      expect(
+        session.removeViewer('stranger', address: '192.168.43.99'),
+        isFalse,
+      );
+      expect(session.viewerCount, 2);
+    });
+
+    test('本來就不在看的鄉民端：它的位址不會被記下來', () {
+      session.removeViewer('stranger', address: '192.168.43.99');
+
+      expect(session.isRemoved('192.168.43.99'), isFalse);
+    });
+
+    test('對同一位請出去兩次：第二次回傳 false，不出錯', () {
+      expect(session.removeViewer('mac-1', address: '192.168.43.20'), isTrue);
+      expect(session.removeViewer('mac-1', address: '192.168.43.20'), isFalse);
+      expect(session.viewerCount, 1);
+    });
+
+    test('第二次請出去帶的是別的位址：因為人已經不在，那個位址不會被記', () {
+      session.removeViewer('mac-1', address: '192.168.43.20');
+      session.removeViewer('mac-1', address: '192.168.43.77');
+
+      expect(session.isRemoved('192.168.43.77'), isFalse);
+    });
+
+    test('不知道位址（空字串）：照樣請得出去', () {
+      expect(session.removeViewer('mac-1', address: ''), isTrue);
+      expect(session.viewerCount, 1);
+    });
+
+    test('不知道位址（空字串）：不會把「不知道位址」記成被請出去過', () {
+      session.removeViewer('mac-1', address: '');
+
+      expect(session.isRemoved(''), isFalse);
+    });
+
+    test('同一個位址的兩位，請出去一位：另一位還在看，位址被記下來', () {
+      session.removeViewer('mac-1', address: '192.168.43.20');
+
+      expect(session.viewerCount, 1);
+      expect(session.isRemoved('192.168.43.20'), isTrue);
+      // 另一位之後自己離開，照常算離開。
+      session.viewerLeft('mac-2');
+      expect(session.viewerCount, 0);
+    });
+
+    test('兩位從不同位址被請出去：兩個位址都記著', () {
+      session.removeViewer('mac-1', address: '192.168.43.20');
+      session.removeViewer('mac-2', address: '192.168.43.21');
+
+      expect(session.isRemoved('192.168.43.20'), isTrue);
+      expect(session.isRemoved('192.168.43.21'), isTrue);
+    });
+
+    test('「不給看了」不會清掉被請出去過的位址', () {
+      session.removeViewer('mac-1', address: '192.168.43.20');
+      session.stopShowing();
+
+      expect(session.isRemoved('192.168.43.20'), isTrue);
+    });
+
+    test('「不給看了」只回傳還在看的人，不含已經被請出去的', () {
+      session.removeViewer('mac-1', address: '192.168.43.20');
+
+      expect(session.stopShowing(), {'mac-2'});
+    });
+
+    test('撤銷註冊會清掉被請出去過的位址', () {
+      session.removeViewer('mac-1', address: '192.168.43.20');
+      session.unregister();
+
+      expect(session.isRemoved('192.168.43.20'), isFalse);
+    });
+
+    test('撤銷註冊再註冊之後，同一個位址不算被請出去過', () {
+      session.removeViewer('mac-1', address: '192.168.43.20');
+      session
+        ..unregister()
+        ..register('A');
+
+      expect(session.isRemoved('192.168.43.20'), isFalse);
+    });
+
+    test('沒註冊時請出去：沒有人在看，回傳 false，位址不記', () {
+      final fresh = BoardSession();
+
+      expect(fresh.removeViewer('mac-1', address: '192.168.43.20'), isFalse);
+      expect(fresh.isRemoved('192.168.43.20'), isFalse);
+    });
+  });
 }

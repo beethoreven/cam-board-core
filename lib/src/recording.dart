@@ -163,6 +163,10 @@ class BoardRecorders {
     _names[viewerId] = unique;
   }
 
+  /// 現在在場的鄉民端和它們顯示用的名稱（重複的已經加上編號），照加入的先後排。
+  /// 看板端用它列出「誰正在看」。
+  Map<String, String> get names => Map.unmodifiable(_names);
+
   /// 一個鄉民端離開了。它如果在抄錄，也跟著結束。
   void left(String viewerId) {
     _names.remove(viewerId);
