@@ -67,6 +67,14 @@ jobs:
             --allowedTools "Read,Grep,Glob"
             --json-schema '{"type":"object","properties":{"summary":{"type":"string"},"failures":{"type":"array","items":{"type":"object","properties":{"test":{"type":"string"},"file":{"type":"string"},"expected":{"type":"string"},"actual":{"type":"string"},"cause":{"type":"string","enum":["程式","測試","環境","不確定"]},"reason":{"type":"string"}},"required":["test","file","expected","actual","cause","reason"]}}},"required":["summary","failures"]}'
 
+      # Claude 那一步自己失敗時（例如 token 失效、用量用完），紀錄預設不會印出原因。
+      - name: Show why Claude failed
+        if: failure() && steps.analyze.outcome == 'failure'
+        env:
+          EXECUTION_FILE: ${{ steps.analyze.outputs.execution_file }}
+        run: |
+          jq -r '.. | objects | select(.type? == "result") | .result? // empty' "$EXECUTION_FILE" || true
+
       - name: Comment on the pull request
         if: failure() && steps.analyze.outputs.structured_output
         env:
