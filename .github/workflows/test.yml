@@ -55,7 +55,6 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          show_full_output: true # 暫時：查這一步為什麼失敗，只在練習的分支上
           prompt: |
             工作目錄裡的 test.log 是這個 PR 執行 dart test 的輸出，裡面有失敗的測試。
             讀它，列出每一個失敗的測試：名稱、測試檔（知道的話加行號）、預期什麼、
